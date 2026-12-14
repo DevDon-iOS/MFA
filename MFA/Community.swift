@@ -15,10 +15,26 @@ struct Member: Codable, Hashable, Identifiable {
     var role = ""
     var bio = ""
     var email = ""
+    var company = ""
+    var photo: Data?
 
     var contactURL: URL? {
         guard email.wholeMatch(of: /[A-Za-z0-9_+.-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/) != nil else { return nil }
         return URL(string: "mailto:\(email)")
+    }
+}
+
+extension Member {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        nickname = try values.decode(String.self, forKey: .nickname)
+        cohort = try values.decode(Int.self, forKey: .cohort)
+        role = try values.decode(String.self, forKey: .role)
+        bio = try values.decode(String.self, forKey: .bio)
+        email = try values.decode(String.self, forKey: .email)
+        company = try values.decodeIfPresent(String.self, forKey: .company) ?? ""
+        photo = try values.decodeIfPresent(Data.self, forKey: .photo)
     }
 }
 
@@ -68,6 +84,8 @@ enum CommunityError: String, LocalizedError {
     case unavailable = "현재 프로필로 진행할 수 없습니다."
     case incomplete = "제목과 내용을 입력해 주세요."
     case invalidLink = "https://로 시작하는 링크를 입력해 주세요."
+    case emptyText = "내용을 입력해 주세요."
+    case friendsOnly = "친구에게만 메시지를 보낼 수 있습니다."
     case write = "기기에 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요."
 
     var errorDescription: String? { rawValue }
@@ -80,6 +98,7 @@ final class Community {
         var activeID: UUID?
         var posts: [Post] = []
         var bookmarks: [UUID: Set<UUID>] = [:]
+        var social: SocialData?
     }
 
     private var archive = Archive()
@@ -89,6 +108,13 @@ final class Community {
     var posts: [Post] { archive.posts }
     var current: Member? { members.first { $0.id == archive.activeID } }
     var saved: Set<UUID> { current.flatMap { archive.bookmarks[$0.id] } ?? [] }
+    var social: SocialData { archive.social ?? SocialData() }
+
+    func updateSocial(_ change: (inout SocialData) -> Void) throws {
+        var next = social
+        change(&next)
+        try update { $0.social = next }
+    }
 
     init() { file = nil }
 
@@ -125,6 +151,9 @@ final class Community {
         var member = input
         member.nickname = member.nickname.trimmingCharacters(in: .whitespacesAndNewlines)
         member.email = member.email.trimmingCharacters(in: .whitespacesAndNewlines)
+        member.company = member.company.trimmingCharacters(in: .whitespacesAndNewlines)
+        member.role = member.role.trimmingCharacters(in: .whitespacesAndNewlines)
+        member.bio = member.bio.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !member.nickname.isEmpty, member.cohort > 0 else { throw CommunityError.invalidProfile }
         guard member.email.isEmpty || member.contactURL != nil else { throw CommunityError.invalidEmail }
         guard !members.contains(where: {
@@ -161,6 +190,8 @@ final class Community {
         }
         try update { data in
             data.posts.removeAll { $0.id == post.id }
+            data.social?.comments.removeAll { $0.postID == post.id }
+            data.social?.likes.removeAll { $0.postID == post.id }
             for key in data.bookmarks.keys { data.bookmarks[key]?.remove(post.id) }
         }
     }
