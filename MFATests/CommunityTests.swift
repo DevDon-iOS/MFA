@@ -21,7 +21,6 @@ struct CommunityTests {
         try community.respond(.request, to: b.id)
         #expect(community.friendship(with: b.id) == .outgoing)
         #expect(throws: CommunityError.unavailable) { try community.respond(.accept, to: b.id) }
-        #expect(throws: CommunityError.friendsOnly) { try community.send("Hello", to: b.id) }
         try community.respond(.cancel, to: b.id)
         try community.select(b)
         #expect(community.incomingCount == 0)
@@ -34,36 +33,28 @@ struct CommunityTests {
         #expect(community.friendship(with: b.id) == .none)
     }
 
-    @Test func messagesStayBetweenFriends() throws {
+    @Test func acceptedFriendshipAndActivityPersist() throws {
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
         let community = try Community(file: file)
         let a = Member(nickname: "June")
         let b = Member(nickname: "Rin")
-        let c = Member(nickname: "Sol")
         try community.save(b)
         try community.save(a)
         try community.respond(.request, to: b.id)
         try community.select(b)
         try community.respond(.accept, to: a.id)
-        #expect(throws: CommunityError.emptyText) { try community.send(" ", to: a.id) }
-        try community.send("Hello", to: a.id)
-        try community.save(c)
-        #expect(community.threads.isEmpty)
-        #expect(community.messages(with: a.id).isEmpty)
-        #expect(community.unreadCount() == 0)
+        #expect(community.friendship(with: a.id) == .friends)
+        #expect(community.incomingCount == 0)
         try community.select(a)
         let restored = try Community(file: file)
-        #expect(restored.threads == [b])
-        #expect(restored.unreadCount(from: b.id) == 1)
+        #expect(restored.friendship(with: b.id) == .friends)
         #expect(restored.unreadActivities == 1)
         try restored.readActivities()
         #expect(restored.unreadActivities == 0)
-        try restored.markRead(from: b.id)
         try restored.respond(.remove, to: b.id)
         try restored.select(b)
-        #expect(restored.messages(with: a.id).first?.isRead == true)
-        #expect(throws: CommunityError.friendsOnly) { try restored.send("Again", to: a.id) }
+        #expect(restored.friendship(with: a.id) == .none)
     }
 
     @Test func repliesAndReactionsFollowTheirPost() throws {

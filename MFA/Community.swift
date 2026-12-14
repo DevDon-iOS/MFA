@@ -85,7 +85,6 @@ enum CommunityError: String, LocalizedError {
     case incomplete = "제목과 내용을 입력해 주세요."
     case invalidLink = "https://로 시작하는 링크를 입력해 주세요."
     case emptyText = "내용을 입력해 주세요."
-    case friendsOnly = "친구에게만 메시지를 보낼 수 있습니다."
     case write = "기기에 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요."
 
     var errorDescription: String? { rawValue }

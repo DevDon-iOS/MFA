@@ -49,8 +49,6 @@ private struct CommunityView: View {
                 Tab("게시판", systemImage: "rectangle.stack") { BoardView(savedOnly: false) }
                 Tab("동문록", systemImage: "person.2") { DirectoryView() }
                     .badge(community.incomingCount)
-                Tab("대화", systemImage: "bubble.left.and.bubble.right") { MessagesView() }
-                    .badge(community.unreadCount())
                 Tab("활동", systemImage: "bell") { ActivityView() }
                     .badge(community.unreadActivities)
                 Tab("내 프로필", systemImage: "person.crop.circle") { MyProfileView() }

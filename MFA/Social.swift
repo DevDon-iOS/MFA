@@ -43,24 +43,8 @@ struct Like: Codable, Identifiable {
     var createdAt = Date()
 }
 
-struct DirectMessage: Codable, Identifiable, Equatable {
-    private(set) var id = UUID()
-    let senderID: UUID
-    let recipientID: UUID
-    let body: String
-    var createdAt = Date()
-    var isRead = false
-
-    func partner(of member: UUID) -> UUID? {
-        if senderID == member { return recipientID }
-        if recipientID == member { return senderID }
-        return nil
-    }
-}
-
 struct SocialData: Codable {
     var connections: [Connection] = []
-    var messages: [DirectMessage] = []
     var comments: [Comment] = []
     var likes: [Like] = []
     var lastVisit: [UUID: Date] = [:]
@@ -94,48 +78,6 @@ extension Community {
             try updateSocial { $0.connections.removeAll { $0.matches(me, other) } }
         default:
             throw CommunityError.unavailable
-        }
-    }
-
-    var threads: [Member] {
-        guard let me = current?.id else { return [] }
-        var seen = Set<UUID>()
-        return social.messages.reversed().compactMap { message in
-            guard let id = message.partner(of: me), seen.insert(id).inserted else { return nil }
-            return members.first { $0.id == id }
-        }
-    }
-
-    func messages(with other: UUID) -> [DirectMessage] {
-        guard let me = current?.id else { return [] }
-        return social.messages.filter { $0.partner(of: me) == other }
-    }
-
-    func unreadCount(from other: UUID? = nil) -> Int {
-        let me = current?.id
-        return social.messages.filter {
-            !$0.isRead && $0.recipientID == me && (other == nil || $0.senderID == other)
-        }.count
-    }
-
-    func markRead(from other: UUID) throws {
-        guard let me = current?.id, unreadCount(from: other) > 0 else { return }
-        try updateSocial { data in
-            for index in data.messages.indices {
-                let item = data.messages[index]
-                if item.senderID == other && item.recipientID == me { data.messages[index].isRead = true }
-            }
-        }
-    }
-
-    func send(_ text: String, to recipient: UUID) throws {
-        guard let me = current?.id, friendship(with: recipient) == .friends else {
-            throw CommunityError.friendsOnly
-        }
-        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { throw CommunityError.emptyText }
-        try updateSocial {
-            $0.messages.append(DirectMessage(senderID: me, recipientID: recipient, body: body))
         }
     }
 

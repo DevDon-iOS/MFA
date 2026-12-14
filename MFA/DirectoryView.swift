@@ -367,12 +367,6 @@ struct MemberView: View {
         case .outgoing:
             confirm("친구 요청 취소", question: "보낸 친구 요청을 취소할까요?", action: .cancel)
         case .friends:
-            NavigationLink {
-                ConversationView(memberID: memberID)
-            } label: {
-                Label("메시지 보내기", systemImage: "bubble.left")
-            }
-            .accessibilityIdentifier("chatFriend")
             confirm("친구 삭제", question: "친구 목록에서 삭제할까요?", action: .remove)
         }
     }

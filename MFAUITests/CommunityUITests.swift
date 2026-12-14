@@ -83,16 +83,15 @@ final class CommunityUITests: XCTestCase {
         app.tabBars.buttons["동문록"].tap()
         app.buttons["member-\(reader)"].tap()
         app.buttons["acceptFriend"].tap()
-        app.buttons["chatFriend"].tap()
-        enter("Hello", in: "messageBody", app: app)
-        app.buttons["sendMessage"].tap()
-        XCTAssertTrue(app.staticTexts["나, Hello"].waitForExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["친구 삭제"].waitForExistence(timeout: 5))
         switchProfile(reader, app)
-        app.tabBars.buttons["대화"].tap()
-        app.buttons["thread-\(name)"].tap()
-        XCTAssertTrue(app.staticTexts["\(name), Hello"].waitForExistence(timeout: 5))
-        capture("Conversation", app)
+        app.tabBars.buttons["동문록"].tap()
+        app.segmentedControls.buttons["친구"].tap()
+        let friend = app.buttons["member-\(name)"]
+        XCTAssertTrue(friend.waitForExistence(timeout: 5))
+        capture("Friends", app)
+        friend.tap()
+        XCTAssertTrue(app.buttons["이메일 보내기"].waitForExistence(timeout: 5))
     }
 
     private func enter(_ text: String, in identifier: String, app: XCUIApplication) {
