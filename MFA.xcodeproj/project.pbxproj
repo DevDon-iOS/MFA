@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00D9697070CF626A57C2A2BA /* MessagesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4381DC3CE3606CD16354035 /* MessagesView.swift */; };
+		19CFBC0178EC7EADB1833D3A /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39AA3BEB5103185CD8510A2E /* ActivityView.swift */; };
 		227C87424184DD80899CE7CE /* MFAApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4C680FE2E1E2260B7D37FB /* MFAApp.swift */; };
 		249C8AFAD96540DA43E648E1 /* CommunityUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 395BFD34E433D7C1B8870E51 /* CommunityUITests.swift */; };
 		50A7B7988474CDB7CF2B27FA /* Community.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0EB5613A6DE19C03B2B8AAA /* Community.swift */; };
@@ -40,12 +42,14 @@
 		2E500A06DFF181956C6CD796 /* MFAUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MFAUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F4C680FE2E1E2260B7D37FB /* MFAApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MFAApp.swift; sourceTree = "<group>"; };
 		395BFD34E433D7C1B8870E51 /* CommunityUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CommunityUITests.swift; sourceTree = "<group>"; };
+		39AA3BEB5103185CD8510A2E /* ActivityView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActivityView.swift; sourceTree = "<group>"; };
 		3EEC431796A1B1865C9365FA /* MFATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MFATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		60CE283FBE39616BB368F314 /* BoardView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
 		A9CB7CFE748AEADF71EE4735 /* DirectoryView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DirectoryView.swift; sourceTree = "<group>"; };
 		C0EB5613A6DE19C03B2B8AAA /* Community.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Community.swift; sourceTree = "<group>"; };
 		C43F720078A28E8330335651 /* CommunityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CommunityTests.swift; sourceTree = "<group>"; };
 		C9282FBD45246B1AFF6E4587 /* MFA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MFA.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4381DC3CE3606CD16354035 /* MessagesView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MessagesView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -92,6 +96,8 @@
 				60CE283FBE39616BB368F314 /* BoardView.swift */,
 				00EDC86E5402C4486251B039 /* PostView.swift */,
 				1FF375B0D1A95A9B31D6BC7F /* Social.swift */,
+				39AA3BEB5103185CD8510A2E /* ActivityView.swift */,
+				D4381DC3CE3606CD16354035 /* MessagesView.swift */,
 			);
 			name = MFA;
 			path = MFA;
@@ -272,6 +278,8 @@
 				CFB3DBEDB221E4EE7F1DB5F4 /* BoardView.swift in Sources */,
 				96E3D536F2FC844D10D46225 /* PostView.swift in Sources */,
 				7CF57A84E24043EF5E5143FF /* Social.swift in Sources */,
+				19CFBC0178EC7EADB1833D3A /* ActivityView.swift in Sources */,
+				00D9697070CF626A57C2A2BA /* MessagesView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
