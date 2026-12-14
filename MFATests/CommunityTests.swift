@@ -11,6 +11,120 @@ import Testing
 
 @MainActor
 struct CommunityTests {
+    @Test func friendshipRequiresConsent() throws {
+        let community = Community()
+        let a = Member(nickname: "June")
+        let b = Member(nickname: "Rin")
+        try community.save(b)
+        try community.save(a)
+        #expect(throws: CommunityError.unavailable) { try community.respond(.request, to: a.id) }
+        try community.respond(.request, to: b.id)
+        #expect(community.friendship(with: b.id) == .outgoing)
+        #expect(throws: CommunityError.unavailable) { try community.respond(.accept, to: b.id) }
+        #expect(throws: CommunityError.friendsOnly) { try community.send("Hello", to: b.id) }
+        try community.respond(.cancel, to: b.id)
+        try community.select(b)
+        #expect(community.incomingCount == 0)
+        try community.respond(.request, to: a.id)
+        try community.select(a)
+        #expect(community.incomingCount == 1)
+        #expect(throws: CommunityError.unavailable) { try community.respond(.request, to: b.id) }
+        try community.respond(.decline, to: b.id)
+        #expect(community.activities.isEmpty)
+        #expect(community.friendship(with: b.id) == .none)
+    }
+
+    @Test func messagesStayBetweenFriends() throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let community = try Community(file: file)
+        let a = Member(nickname: "June")
+        let b = Member(nickname: "Rin")
+        let c = Member(nickname: "Sol")
+        try community.save(b)
+        try community.save(a)
+        try community.respond(.request, to: b.id)
+        try community.select(b)
+        try community.respond(.accept, to: a.id)
+        #expect(throws: CommunityError.emptyText) { try community.send(" ", to: a.id) }
+        try community.send("Hello", to: a.id)
+        try community.save(c)
+        #expect(community.threads.isEmpty)
+        #expect(community.messages(with: a.id).isEmpty)
+        #expect(community.unreadCount() == 0)
+        try community.select(a)
+        let restored = try Community(file: file)
+        #expect(restored.threads == [b])
+        #expect(restored.unreadCount(from: b.id) == 1)
+        #expect(restored.unreadActivities == 1)
+        try restored.readActivities()
+        #expect(restored.unreadActivities == 0)
+        try restored.markRead(from: b.id)
+        try restored.respond(.remove, to: b.id)
+        try restored.select(b)
+        #expect(restored.messages(with: a.id).first?.isRead == true)
+        #expect(throws: CommunityError.friendsOnly) { try restored.send("Again", to: a.id) }
+    }
+
+    @Test func repliesAndReactionsFollowTheirPost() throws {
+        let community = Community()
+        let a = Member(nickname: "June")
+        let b = Member(nickname: "Rin")
+        try community.save(a)
+        let post = Post(authorID: a.id, title: "팀원 모집", body: "디자인")
+        let other = Post(authorID: a.id, title: "채용", body: "iOS")
+        try community.save(post)
+        try community.save(other)
+        try community.save(b)
+        try community.toggleLike(post.id)
+        let root = try community.comment("참여할게요", on: post.id)
+        #expect(community.commentedPosts == [post])
+        try community.select(a)
+        #expect(community.unreadActivities == 2)
+        #expect(throws: CommunityError.unavailable) { try community.deleteComment(root) }
+        #expect(throws: CommunityError.unavailable) {
+            try community.comment("다른 글", on: other.id, replyingTo: root)
+        }
+        let reply = try community.comment("좋아요", on: post.id, replyingTo: root)
+        #expect(throws: CommunityError.unavailable) {
+            try community.comment("깊이 제한", on: post.id, replyingTo: reply)
+        }
+        try community.select(b)
+        #expect(community.activities.map(\.id) == [reply])
+        try community.deleteComment(root)
+        #expect(community.comments(for: post.id).isEmpty)
+        try community.comment("다시 신청", on: post.id)
+        try community.select(a)
+        try community.remove(post)
+        #expect(community.activities.isEmpty)
+        #expect(community.comments(for: post.id).isEmpty)
+        #expect(community.likeCount(for: post.id) == 0)
+    }
+
+    @Test func oldProfilesAndBookmarksSurviveUpgrade() throws {
+        let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let id = UUID()
+        let post = Post(authorID: id, title: "기존 글", body: "내용")
+        let old: [String: Any] = [
+            "activeID": id.uuidString,
+            "members": [["id": id.uuidString, "nickname": "Rin", "cohort": 1, "email": "", "role": "", "bio": ""]],
+            "posts": try JSONSerialization.jsonObject(with: JSONEncoder().encode([post])),
+            "bookmarks": [id.uuidString, [post.id.uuidString]]
+        ]
+        try JSONSerialization.data(withJSONObject: old).write(to: file)
+        let community = try Community(file: file)
+        var member = try #require(community.current)
+        #expect(member.company.isEmpty && member.photo == nil)
+        member.company = "Studio"
+        try community.save(member)
+        try community.toggleLike(post.id)
+        let restored = try Community(file: file)
+        #expect(restored.current?.company == "Studio")
+        #expect(restored.saved == [post.id])
+        #expect(restored.liked(post.id))
+    }
+
     @Test func persistedPostsAndPrivateBookmarks() throws {
         let file = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
