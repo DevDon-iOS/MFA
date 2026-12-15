@@ -100,8 +100,8 @@ struct ActivityView: View {
                 }
             }
             .navigationTitle("활동")
-            .onAppear {
-                do { try community.readActivities() }
+            .task {
+                do { try await community.submit { try $0.readActivities() } }
                 catch { errorMessage = error.localizedDescription }
             }
             .communityError($errorMessage)

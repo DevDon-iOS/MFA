@@ -15,7 +15,7 @@ enum FriendAction {
     case request, accept, decline, cancel, remove
 }
 
-struct Connection: Codable, Identifiable {
+struct Connection: Codable, Identifiable, Equatable {
     private(set) var id = UUID()
     let requester: UUID
     let recipient: UUID
@@ -27,7 +27,7 @@ struct Connection: Codable, Identifiable {
     }
 }
 
-struct Comment: Codable, Identifiable {
+struct Comment: Codable, Identifiable, Equatable {
     private(set) var id = UUID()
     let postID: UUID
     let parentID: UUID?
@@ -36,7 +36,7 @@ struct Comment: Codable, Identifiable {
     var createdAt = Date()
 }
 
-struct Like: Codable, Identifiable {
+struct Like: Codable, Identifiable, Equatable {
     private(set) var id = UUID()
     let postID: UUID
     let authorID: UUID

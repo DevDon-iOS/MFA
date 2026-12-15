@@ -46,8 +46,10 @@ struct PostDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 Button(saved ? "보관 취소" : "보관", systemImage: saved ? "bookmark.fill" : "bookmark") {
-                    do { try community.toggleBookmark(post.id) }
-                    catch { message = error.localizedDescription }
+                    Task {
+                        do { try await community.submit { try $0.toggleBookmark(post.id) } }
+                        catch { message = error.localizedDescription }
+                    }
                 }
                 .accessibilityIdentifier("toggleBookmark")
                 if post.authorID == community.current?.id {
@@ -59,10 +61,12 @@ struct PostDetailView: View {
             }
             .confirmationDialog("글을 삭제할까요?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("삭제", role: .destructive) {
-                    do {
-                        try community.remove(post)
-                        dismiss()
-                    } catch { message = error.localizedDescription }
+                    Task {
+                        do {
+                            try await community.submit { try $0.remove(post) }
+                            dismiss()
+                        } catch { message = error.localizedDescription }
+                    }
                 }
             }
             .sheet(isPresented: $editing) { PostEditor(post: post) { _ in } }
@@ -116,8 +120,10 @@ struct PostDetailView: View {
         let liked = community.liked(postID)
         return HStack(spacing: 24) {
             Button {
-                do { try community.toggleLike(postID) }
-                catch { message = error.localizedDescription }
+                Task {
+                    do { try await community.submit { try $0.toggleLike(postID) } }
+                    catch { message = error.localizedDescription }
+                }
             } label: {
                 Label("좋아요 \(community.likeCount(for: postID))", systemImage: liked ? "heart.fill" : "heart")
                     .frame(minHeight: 44)
@@ -157,10 +163,12 @@ struct PostDetailView: View {
                 authorLink(comment.authorID, date: comment.createdAt)
                 if comment.authorID == community.current?.id {
                     DeleteCommentButton(hasReplies: hasReplies) {
-                        do {
-                            try community.deleteComment(comment.id)
-                            if replyTo == comment.id { replyTo = nil }
-                        } catch { message = error.localizedDescription }
+                        Task {
+                            do {
+                                try await community.submit { try $0.deleteComment(comment.id) }
+                                if replyTo == comment.id { replyTo = nil }
+                            } catch { message = error.localizedDescription }
+                        }
                     }
                 }
             }
@@ -198,12 +206,14 @@ struct PostDetailView: View {
                     .focused($composing)
                     .accessibilityIdentifier("commentBody")
                 Button {
-                    do {
-                        addedID = try community.comment(commentText, on: postID, replyingTo: replyTo)
-                        commentText = ""
-                        replyTo = nil
-                        composing = false
-                    } catch { message = error.localizedDescription }
+                    Task {
+                        do {
+                            addedID = try await community.submit { try $0.comment(commentText, on: postID, replyingTo: replyTo) }
+                            commentText = ""
+                            replyTo = nil
+                            composing = false
+                        } catch { message = error.localizedDescription }
+                    }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
@@ -285,7 +295,7 @@ struct PostEditor: View {
                         .autocorrectionDisabled()
                 } footer: {
                     if let current = community.current {
-                        Text("\(current.nickname) · \(current.cohort)기 이름으로 이 기기에 저장됩니다.")
+                        Text("\(current.nickname) · \(current.cohort)기 이름으로 게시됩니다.")
                     }
                 }
             }
@@ -303,12 +313,14 @@ struct PostEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("저장") {
-                        do {
-                            if !editing { draft.createdAt = .now }
-                            try community.save(draft)
-                            onSave(draft)
-                            dismiss()
-                        } catch { message = error.localizedDescription }
+                        Task {
+                            do {
+                                if !editing { draft.createdAt = .now }
+                                try await community.submit { try $0.save(draft) }
+                                onSave(draft)
+                                dismiss()
+                            } catch { message = error.localizedDescription }
+                        }
                     }
                     .disabled([draft.title, draft.body].contains {
                         $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

@@ -79,6 +79,7 @@ struct Post: Codable, Identifiable, Equatable {
 
 enum CommunityError: String, LocalizedError {
     case invalidProfile = "닉네임과 기수를 확인해 주세요."
+    case profileLimit = "닉네임은 40자, 직군은 80자, 회사는 100자, 소개는 1,000자까지 입력할 수 있습니다."
     case invalidEmail = "이메일 주소를 확인해 주세요."
     case duplicate = "같은 기수에 이미 사용 중인 닉네임입니다."
     case unavailable = "현재 프로필로 진행할 수 없습니다."
@@ -92,7 +93,7 @@ enum CommunityError: String, LocalizedError {
 
 @MainActor @Observable
 final class Community {
-    private struct Archive: Codable {
+    struct Archive: Codable {
         var members: [Member] = []
         var activeID: UUID?
         var posts: [Post] = []
@@ -100,7 +101,17 @@ final class Community {
         var social: SocialData?
     }
 
-    private var archive = Archive()
+    var archive = Archive()
+    weak var server: FirebaseCommunity?
+
+    func submit<T>(_ change: (Community) throws -> T) async throws -> T {
+        guard let server else { throw CommunityError.unavailable }
+        let draft = Community()
+        draft.archive = archive
+        let result = try change(draft)
+        try await server.write(from: archive, to: draft.archive)
+        return result
+    }
     private let file: URL?
 
     var members: [Member] { archive.members }
@@ -153,8 +164,11 @@ final class Community {
         member.company = member.company.trimmingCharacters(in: .whitespacesAndNewlines)
         member.role = member.role.trimmingCharacters(in: .whitespacesAndNewlines)
         member.bio = member.bio.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !member.nickname.isEmpty, member.cohort > 0 else { throw CommunityError.invalidProfile }
-        guard member.email.isEmpty || member.contactURL != nil else { throw CommunityError.invalidEmail }
+        guard !member.nickname.isEmpty, (1...999).contains(member.cohort) else { throw CommunityError.invalidProfile }
+        guard member.nickname.unicodeScalars.count <= 40, member.role.unicodeScalars.count <= 80,
+              member.company.unicodeScalars.count <= 100, member.bio.unicodeScalars.count <= 1000
+        else { throw CommunityError.profileLimit }
+        guard member.email.utf8.count <= 254, member.email.isEmpty || member.contactURL != nil else { throw CommunityError.invalidEmail }
         guard !members.contains(where: {
             $0.id != member.id && $0.cohort == member.cohort &&
             $0.nickname.localizedCaseInsensitiveCompare(member.nickname) == .orderedSame

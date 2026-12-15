@@ -5,36 +5,67 @@
 //  Created by 이돈혁 on 12/14/26.
 //
 
+import FirebaseCore
+import FirebaseFirestore
 import SwiftUI
 
 @main
 struct MFAApp: App {
-    @State private var community: Community?
-    @State private var failed = false
+    @State private var server: FirebaseCommunity
+
+    init() {
+        FirebaseApp.configure()
+        let settings = FirestoreSettings()
+        settings.cacheSettings = MemoryCacheSettings()
+        Firestore.firestore().settings = settings
+        _server = State(initialValue: FirebaseCommunity())
+    }
 
     var body: some Scene {
         WindowGroup {
-            if let community {
-                CommunityView().environment(community)
-            } else if failed {
-                ContentUnavailableView {
-                    Label("저장한 데이터를 열 수 없습니다", systemImage: "externaldrive.badge.exclamationmark")
-                } actions: {
-                    Button("다시 시도", action: load)
-                }
-            } else {
-                ProgressView().task { load() }
-            }
+            RootView()
+                .environment(server)
+                .task { await server.start() }
         }
     }
+}
 
-    private func load() {
-        do {
-            let file = URL.applicationSupportDirectory.appending(path: "community.json")
-            community = try Community(file: file)
-        } catch {
-            failed = true
+private struct RootView: View {
+    @Environment(FirebaseCommunity.self) private var server
+    @State private var error: String?
+
+    var body: some View {
+        Group {
+            switch server.phase {
+            case .loading:
+                ProgressView("불러오는 중")
+            case .failed:
+                ContentUnavailableView {
+                    Label("데이터를 불러올 수 없습니다", systemImage: "wifi.exclamationmark")
+                } actions: {
+                    Button("다시 시도") { Task { await server.start() } }
+                    Button("로그아웃") {
+                        do { try server.logout() } catch { self.error = error.localizedDescription }
+                    }
+                }
+            case .login:
+                AccountView()
+            case .registration:
+                MemberEditor(member: Member(), registering: true)
+            case .ready:
+                CommunityView()
+                    .id(server.community.current?.id)
+                    .safeAreaInset(edge: .top) {
+                        if server.offline {
+                            Text("오프라인 · 연결을 기다리는 중").font(.footnote)
+                        } else if server.saving {
+                            ProgressView().controlSize(.small)
+                        }
+                    }
+            }
         }
+        .environment(server.community)
+        .communityError($error)
     }
 }
 
@@ -42,18 +73,13 @@ private struct CommunityView: View {
     @Environment(Community.self) private var community
 
     var body: some View {
-        if community.current == nil {
-            MemberEditor(member: Member())
-        } else {
-            TabView {
-                Tab("게시판", systemImage: "rectangle.stack") { BoardView(savedOnly: false) }
-                Tab("동문록", systemImage: "person.2") { DirectoryView() }
-                    .badge(community.incomingCount)
-                Tab("활동", systemImage: "bell") { ActivityView() }
-                    .badge(community.unreadActivities)
-                Tab("내 프로필", systemImage: "person.crop.circle") { MyProfileView() }
-            }
-            .id(community.current?.id)
+        TabView {
+            Tab("게시판", systemImage: "rectangle.stack") { BoardView(savedOnly: false) }
+            Tab("동문록", systemImage: "person.2") { DirectoryView() }
+                .badge(community.incomingCount)
+            Tab("활동", systemImage: "bell") { ActivityView() }
+                .badge(community.unreadActivities)
+            Tab("내 프로필", systemImage: "person.crop.circle") { MyProfileView() }
         }
     }
 }

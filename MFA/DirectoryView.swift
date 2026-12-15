@@ -66,8 +66,7 @@ private struct MemberDirectory: View {
         switch scope {
         case .all:
             if members.isEmpty {
-                empty("다른 동문이 없습니다", icon: "person.2",
-                      detail: "내 프로필에서 이 기기에 다른 프로필을 추가할 수 있습니다.")
+                empty("다른 동문이 없습니다", icon: "person.2")
             } else {
                 List { rows(members) }.listStyle(.plain)
             }
@@ -178,7 +177,7 @@ private struct ProfileHeader: View {
 struct MyProfileView: View {
     @Environment(Community.self) private var community
     @State private var draft: Member?
-    @State private var switching = false
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -220,56 +219,15 @@ struct MyProfileView: View {
                         }
                     }
                 }
-                Section("이 기기의 프로필") {
-                    Button("프로필 추가", systemImage: "person.badge.plus") { draft = Member() }
-                        .accessibilityIdentifier("addMember")
-                    Button("프로필 전환", systemImage: "arrow.triangle.2.circlepath") { switching = true }
-                        .disabled(community.members.count < 2)
-                        .accessibilityIdentifier("switchMember")
+                Section {
+                    Button("로그아웃") {
+                        do { try community.server?.logout() }
+                        catch { errorMessage = error.localizedDescription }
+                    }
                 }
             }
             .navigationTitle("내 프로필")
             .sheet(item: $draft) { MemberEditor(member: $0) }
-            .sheet(isPresented: $switching) { ProfilePicker() }
-        }
-    }
-}
-
-private struct ProfilePicker: View {
-    @Environment(Community.self) private var community
-    @Environment(\.dismiss) private var dismiss
-    @State private var errorMessage: String?
-
-    var body: some View {
-        NavigationStack {
-            List(community.members) { member in
-                let selected = member.id == community.current?.id
-                Button {
-                    do {
-                        try community.select(member)
-                        dismiss()
-                    } catch {
-                        errorMessage = error.localizedDescription
-                    }
-                } label: {
-                    HStack {
-                        MemberSummary(member: member)
-                        Spacer()
-                        if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(selected)
-                .accessibilityIdentifier("switch-\(member.nickname)")
-            }
-            .navigationTitle("프로필 전환")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("취소") { dismiss() }
-                }
-            }
             .communityError($errorMessage)
         }
     }
@@ -380,10 +338,9 @@ struct MemberView: View {
     }
 
     private func respond(_ action: FriendAction) {
-        do {
-            try community.respond(action, to: memberID)
-        } catch {
-            errorMessage = error.localizedDescription
+        Task {
+            do { try await community.submit { try $0.respond(action, to: memberID) } }
+            catch { errorMessage = error.localizedDescription }
         }
     }
 }
@@ -395,7 +352,12 @@ struct MemberEditor: View {
     @State private var selection: PhotosPickerItem?
     @State private var errorMessage: String?
 
-    init(member: Member) {
+    @Environment(FirebaseCommunity.self) private var server
+    @State private var invite = ""
+    let registering: Bool
+
+    init(member: Member, registering: Bool = false) {
+        self.registering = registering
         _draft = State(initialValue: member)
     }
 
@@ -419,6 +381,14 @@ struct MemberEditor: View {
                         }
                     }
                     .buttonStyle(.borderless)
+                }
+                if registering {
+                    Section("수료생 인증") {
+                        SecureField("초대 코드", text: $invite)
+                            .accessibilityIdentifier("invite")
+                            .textContentType(.oneTimeCode)
+                            .textInputAutocapitalization(.never)
+                    }
                 }
                 Section("아카데미 수료 정보") {
                     TextField("닉네임", text: $draft.nickname)
@@ -464,20 +434,28 @@ struct MemberEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if community.current != nil {
+                    if registering {
+                        Button("로그아웃") {
+                            do { try server.logout() } catch { errorMessage = error.localizedDescription }
+                        }
+                    } else {
                         Button("취소") { dismiss() }
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("저장") {
-                        do {
-                            try community.save(draft)
-                            dismiss()
-                        } catch {
-                            errorMessage = error.localizedDescription
+                        Task {
+                            do {
+                                if registering {
+                                    try await server.register(draft, code: invite)
+                                } else {
+                                    try await community.submit { try $0.save(draft) }
+                                    dismiss()
+                                }
+                            } catch { errorMessage = error.localizedDescription }
                         }
                     }
-                    .disabled(selection != nil || draft.nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled((registering && invite.isEmpty) || selection != nil || draft.nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("saveMember")
                 }
             }
