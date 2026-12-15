@@ -11,6 +11,17 @@ import Testing
 
 @MainActor
 struct CommunityTests {
+    @Test func validateProfileBeforeInvitation() throws {
+        let community = Community()
+        var member = Member(nickname: String(repeating: "가", count: 40), cohort: 999)
+        try community.save(member)
+        member.nickname += "나"
+        #expect(throws: CommunityError.profileLimit) { try community.save(member) }
+        member.cohort = 1000
+        #expect(throws: CommunityError.invalidProfile) { try community.save(member) }
+        #expect(community.current?.nickname.count == 40)
+    }
+
     @Test func friendshipRequiresConsent() throws {
         let community = Community()
         let a = Member(nickname: "June")
