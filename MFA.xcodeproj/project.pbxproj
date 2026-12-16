@@ -43,6 +43,7 @@
 
 /* Begin PBXFileReference section */
 		00EDC86E5402C4486251B039 /* PostView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PostView.swift; sourceTree = "<group>"; };
+		1239A7281998C7615DFB7E7B /* MFA.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MFA.entitlements; sourceTree = "<group>"; };
 		1FF375B0D1A95A9B31D6BC7F /* Social.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Social.swift; sourceTree = "<group>"; };
 		2A9A9650869EB55286EE0679 /* AccountView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		2E500A06DFF181956C6CD796 /* MFAUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MFAUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -111,6 +112,7 @@
 				304922A232A1A7561DF7C362 /* FirebaseCommunity.swift */,
 				2A9A9650869EB55286EE0679 /* AccountView.swift */,
 				AB99F3998C71AB5139109E03 /* Assets.xcassets */,
+				1239A7281998C7615DFB7E7B /* MFA.entitlements */,
 			);
 			name = MFA;
 			path = MFA;
@@ -370,6 +372,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MFA/MFA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -394,6 +397,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = MFA/MFA.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;

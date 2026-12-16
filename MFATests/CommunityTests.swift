@@ -11,6 +11,19 @@ import Testing
 
 @MainActor
 struct CommunityTests {
+    @Test func appleRequestsHaveIndependentChallenges() throws {
+        let first = AppleLoginRequest()
+        let second = AppleLoginRequest()
+        #expect(first.nonce != second.nonce)
+        #expect(first.digest != second.digest)
+        #expect(first.digest.count == 64)
+        #expect(first.digest.allSatisfy { $0.isHexDigit && !$0.isUppercase })
+        #expect(throws: ServerError.invalidLogin) { try first.token(from: nil) }
+        #expect(throws: ServerError.invalidLogin) { try first.token(from: Data()) }
+        #expect(throws: ServerError.invalidLogin) { try first.token(from: Data([0xff])) }
+        #expect(try first.token(from: Data("valid".utf8)) == "valid")
+    }
+
     @Test func validateProfileBeforeInvitation() throws {
         let community = Community()
         var member = Member(nickname: String(repeating: "가", count: 40), cohort: 999)

@@ -9,14 +9,17 @@ import XCTest
 
 @MainActor
 final class CommunityUITests: XCTestCase {
-    func testLoginForm() {
+    func testAppleLogin() {
         let app = XCUIApplication()
         app.launch()
         defer { app.terminate() }
-        XCTAssertTrue(app.textFields["loginEmail"].waitForExistence(timeout: 12))
-        XCTAssertFalse(app.buttons["authenticate"].isEnabled)
-        app.segmentedControls.buttons["회원가입"].tap()
-        XCTAssertFalse(app.buttons["authenticate"].isEnabled)
+        let apple = app.buttons["appleLogin"]
+        XCTAssertTrue(apple.waitForExistence(timeout: 12))
+        XCTAssertTrue(apple.isEnabled)
+        XCTAssertFalse(app.textFields["loginEmail"].exists)
+        XCTAssertFalse(app.secureTextFields["loginPassword"].exists)
+        XCTAssertFalse(app.buttons["회원가입"].exists)
+        XCTAssertFalse(app.buttons["compose"].exists)
         capture("Account", app)
     }
 
@@ -28,37 +31,17 @@ final class CommunityUITests: XCTestCase {
         let suffix = String(UUID().uuidString.prefix(8)).lowercased()
         let name = "Rin " + suffix
         let reader = "Sol " + suffix
-        let password = UUID().uuidString
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
         defer { app.terminate() }
         func authenticate(_ profile: String, create: Bool) {
-            let email = app.textFields["loginEmail"]
-            XCTAssertTrue(email.waitForExistence(timeout: 12))
-            if create { app.segmentedControls.buttons["회원가입"].tap() }
-            email.tap()
-            email.typeText("mfa-qa-" + profile.replacingOccurrences(of: " ", with: "").lowercased() + "@example.com")
-            let secret = app.secureTextFields["loginPassword"]
-            secret.tap()
-            if create && app.buttons["강력한 암호 채우기"].waitForExistence(timeout: 3) {
-                app.buttons["닫기"].firstMatch.tap()
-            }
-            secret.typeText(password)
-            XCTAssertTrue(app.buttons["authenticate"].isEnabled)
-            app.buttons["authenticate"].tap()
-            let next = create ? app.secureTextFields["invite"] : app.buttons["compose"]
-            XCTAssertTrue(next.waitForExistence(timeout: 25))
-            if next.wait(for: \.isHittable, toEqual: false, timeout: 3) {
-                // The system password sheet on iOS 26 can be outside both accessibility trees.
-                let decline = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["지금 안 함"]
-                if app.buttons["지금 안 함"].exists {
-                    app.buttons["지금 안 함"].tap()
-                } else if decline.exists {
-                    decline.tap()
-                } else if !next.isHittable {
-                    app.coordinate(withNormalizedOffset: CGVector(dx: 0.33, dy: 0.615)).tap()
-                }
+            let apple = app.buttons["appleLogin"]
+            XCTAssertTrue(apple.waitForExistence(timeout: 12))
+            XCTContext.runActivity(named: "Approve Apple sign-in for " + profile) { _ in
+                apple.tap()
+                let next = create ? app.secureTextFields["invite"] : app.buttons["compose"]
+                XCTAssertTrue(next.waitForExistence(timeout: 120))
             }
             if create {
                 let code = app.secureTextFields["invite"]

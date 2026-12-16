@@ -13,8 +13,7 @@ import Observation
 
 enum ServerError: String, LocalizedError {
     case invalidInvite = "초대 코드를 확인해 주세요."
-    case invalidLogin = "이메일과 비밀번호를 확인해 주세요."
-    case registration = "가입할 수 없습니다. 이메일과 비밀번호를 확인하거나 기존 계정으로 로그인해 주세요."
+    case invalidLogin = "Apple 로그인에 실패했습니다. 다시 시도해 주세요."
     case network = "서버에 연결할 수 없습니다. 네트워크를 확인해 주세요."
     case denied = "변경을 저장할 수 없습니다. 권한과 입력 내용을 확인해 주세요."
     case busy = "이전 변경을 저장 중입니다."
@@ -48,17 +47,13 @@ final class FirebaseCommunity {
     private var account: DocumentReference { db.collection("accounts").document(uid) }
     private var preferences: DocumentReference { account.collection("private").document("preferences") }
 
-    func login(email: String, password: String, create: Bool) async throws {
-        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    func login(idToken: String, nonce: String) async throws {
+        let credential = OAuthProvider.appleCredential(withIDToken: idToken, rawNonce: nonce, fullName: nil)
         do {
-            if create {
-                try await Auth.auth().createUser(withEmail: address, password: password)
-            } else {
-                try await Auth.auth().signIn(withEmail: address, password: password)
-            }
+            try await Auth.auth().signIn(with: credential)
         } catch {
             if (error as NSError).code == AuthErrorCode.networkError.rawValue { throw ServerError.network }
-            throw create ? ServerError.registration : ServerError.invalidLogin
+            throw ServerError.invalidLogin
         }
         await start()
     }
@@ -85,6 +80,10 @@ final class FirebaseCommunity {
     func start() async {
         reset()
         guard let user = Auth.auth().currentUser else { phase = .login; return }
+        guard user.providerData.contains(where: { $0.providerID == "apple.com" }) else {
+            do { try logout() } catch { phase = .failed }
+            return
+        }
         uid = user.uid
         phase = .loading
         let session = generation
