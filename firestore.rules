@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function account() {
+      return /databases/$(database)/documents/accounts/$(request.auth.uid);
+    }
+    function member() {
+      return request.auth != null && exists(account());
+    }
+    function me() {
+      return get(account()).data.id;
+    }
+    function uuid(id) {
+      return id is string && id.matches('[A-F0-9]{8}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{12}');
+    }
+    function text(value, limit) {
+      return value is string && value.size() <= limit;
+    }
+    function authored(data) {
+      return member() && data.authorID == me();
+    }
+    function validPost(id) {
+      return uuid(id) && exists(/databases/$(database)/documents/posts/$(id));
+    }
+    function deletingPost(data) {
+      return member() && validPost(data.postID)
+        && !existsAfter(/databases/$(database)/documents/posts/$(data.postID));
+    }
+    match /accounts/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id','invite'])
+        && uuid(request.resource.data.id)
+        && request.resource.data.invite.matches('[a-f0-9]{64}')
+        && exists(/databases/$(database)/documents/invites/$(request.resource.data.invite))
+        && !exists(/databases/$(database)/documents/members/$(request.resource.data.id))
+        && existsAfter(/databases/$(database)/documents/members/$(request.resource.data.id));
+      match /private/{key} {
+        allow read: if member() && uid == request.auth.uid;
+        allow write: if member() && uid == request.auth.uid && key == 'preferences'
+          && request.resource.data.keys().hasOnly(['saved','lastVisit'])
+          && request.resource.data.saved is list && request.resource.data.saved.size() <= 1000
+          && request.resource.data.get('lastVisit', request.time) is timestamp;
+      }
+    }
+    match /members/{id} {
+      function profile(d) {
+        return d.keys().hasOnly(['id','nickname','cohort','email','bio','company','role','photo'])
+          && uuid(id) && d.id == id && text(d.nickname, 40) && d.nickname.size() > 0
+          && d.cohort is int && d.cohort >= 1 && d.cohort <= 999
+          && text(d.email, 254) && text(d.bio, 1000) && text(d.role, 80) && text(d.company, 100)
+          && (!('photo' in d) || (d.photo is bytes && d.photo.size() <= 200000));
+      }
+      allow read: if member();
+      allow create: if request.auth != null && !exists(account())
+        && getAfter(account()).data.id == id && profile(request.resource.data);
+      allow update: if member() && me() == id && profile(request.resource.data);
+    }
+    match /posts/{id} {
+      function post(d) {
+        return d.keys().hasOnly(['id','authorID','createdAt','topic','title','body','link','deadline'])
+          && uuid(id) && d.id == id && d.createdAt is timestamp
+          && d.topic in ['news','hiring','team','showcase','discussion']
+          && text(d.title, 160) && d.title.size() > 0 && text(d.body, 20000) && d.body.size() > 0
+          && text(d.link, 2048) && (d.link == '' || d.link.matches('https://.+'))
+          && d.get('deadline', request.time) is timestamp;
+      }
+      allow read: if member();
+      allow create: if authored(request.resource.data) && post(request.resource.data);
+      allow update: if authored(resource.data) && authored(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt && post(request.resource.data);
+      allow delete: if authored(resource.data);
+    }
+    match /comments/{id} {
+      function comment(d) {
+        return d.keys().hasOnly(['id','postID','authorID','parentID','body','createdAt'])
+          && uuid(id) && d.id == id && validPost(d.postID) && d.createdAt is timestamp
+          && text(d.body, 2000) && d.body.size() > 0
+          && (!('parentID' in d) || (uuid(d.parentID)
+            && get(/databases/$(database)/documents/comments/$(d.parentID)).data.postID == d.postID
+            && !('parentID' in get(/databases/$(database)/documents/comments/$(d.parentID)).data)));
+      }
+      allow read: if member();
+      allow create: if authored(request.resource.data) && comment(request.resource.data);
+      allow delete: if authored(resource.data) || deletingPost(resource.data)
+        || (member() && 'parentID' in resource.data
+          && exists(/databases/$(database)/documents/comments/$(resource.data.parentID))
+          && !existsAfter(/databases/$(database)/documents/comments/$(resource.data.parentID)));
+    }
+    match /likes/{id} {
+      allow read: if member();
+      allow create: if authored(request.resource.data)
+        && request.resource.data.keys().hasOnly(['id','postID','authorID','createdAt'])
+        && uuid(request.resource.data.id) && request.resource.data.createdAt is timestamp
+        && validPost(request.resource.data.postID) && id == request.resource.data.postID + '_' + me();
+      allow delete: if authored(resource.data) || deletingPost(resource.data);
+    }
+    match /connections/{id} {
+      function participant(d) {
+        return member() && (d.requester == me() || d.recipient == me());
+      }
+      function pending(d) {
+        let reverse = d.recipient + '_' + d.requester;
+        return d.keys().hasOnly(['id','requester','recipient','requested'])
+          && uuid(d.id) && d.requester == me() && d.recipient != me() && uuid(d.recipient)
+          && d.requested is timestamp && id == me() + '_' + d.recipient
+          && exists(/databases/$(database)/documents/members/$(d.recipient))
+          && !existsAfter(/databases/$(database)/documents/connections/$(reverse));
+      }
+      allow read, delete: if participant(resource.data);
+      allow create: if member() && pending(request.resource.data);
+      allow update: if member() && resource.data.recipient == me() && !('accepted' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted'])
+        && request.resource.data.accepted is timestamp;
+    }
+  }
+}

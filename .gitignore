@@ -1,4 +1,9 @@
 # Xcode
+MFA/GoogleService-Info.plist
+firebase-debug*.log
+.firebase/
+.env.local
+.env.test
 #
 # gitignore contributors: remember to update Global/Xcode.gitignore, Objective-C.gitignore & Swift.gitignore
 
